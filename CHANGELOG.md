@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-16 — Jump squats: 3 × 10
+
+Jump squats are 3 sets of 10 (were 3 × 5, like every power exercise). The
+other power exercises stay at 3 × 5. **Why:** Klarita asked for 10 reps.
+- New plans: `usePlan.ts` gives jump squats 10 reps when it builds a plan from
+  a template (power exercises get their sets and reps from code, not the
+  template tables).
+- Saved plans: `20261216120000_saved_plans_jump_squats_3x10.sql` sets jump
+  squats to 3 × 10 in plans members already have (run in the Supabase SQL
+  editor). Travel rows (day_index >= 100) are skipped.
+
 ## 2026-11-18 — Club: feed + challenges
 
 From the power-club-club-feed brief.
