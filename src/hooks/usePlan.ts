@@ -10,7 +10,12 @@ import {
   buildPlanDayWrites,
 } from "@/lib/plan";
 
+/** Power exercises are 3 sets of 5, except jump squats: 3 sets of 10. */
+const powerReps = (name: string): string =>
+  name.toLowerCase().replace(/[^a-z]/g, "").replace(/s$/, "") === "jumpsquat" ? "10" : "5";
+
 // ── Exercise library (for swap, custom builder, search) ───────────────────
+
 export const useExerciseLibrary = () =>
   useQuery({
     queryKey: ["exercise-library"],
@@ -54,7 +59,7 @@ export const useRecommendedPlan = (daysPerWeek: number) =>
           name: d.name,
           items: [
             ...(d.power
-              ? [{ name: d.power.name, tracking: d.power.tracking, sets: 3, repsOrTime: "5", videoUrl: d.power.video_url, isPower: true }]
+              ? [{ name: d.power.name, tracking: d.power.tracking, sets: 3, repsOrTime: powerReps(d.power.name), videoUrl: d.power.video_url, isPower: true }]
               : []),
             ...items.map((it: any) => ({
               name: it.exercise?.name ?? "",
