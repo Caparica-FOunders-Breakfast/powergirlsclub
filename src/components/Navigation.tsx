@@ -13,6 +13,7 @@ import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAdmin } from "@/contexts/AdminContext";
 import { useProfile, useMemberName } from "@/hooks/useProfile";
+import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 
 /** Avatar placeholder when we don't know the member's name yet. */
 const PersonIcon = () => (
@@ -246,6 +247,9 @@ export function BottomNav() {
   const location = useLocation();
   const isAdmin = useIsAdmin();
   const tabs = isAdmin ? adminMobileTabs : memberMobileTabs;
+  // Hidden while the keyboard is up (it would sit on top of the keyboard and
+  // cover the field), and re-laid out when it closes. See useKeyboardOpen.
+  const keyboardOpen = useKeyboardOpen();
 
   // Below lg the app uses this bottom tab bar (phones and tablet); the dark
   // sidebar takes over at lg+. Styled to match the mobile design: a pink pill
@@ -254,7 +258,7 @@ export function BottomNav() {
   // via padding, while the 72px tab row sits above it, so tabs never collide
   // with the home indicator in standalone (home-screen) mode.
   return (
-    <nav aria-label="App navigation" className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t-2 border-[#2B1736] lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav aria-label="App navigation" className={`fixed bottom-0 left-0 right-0 z-50 bg-white border-t-2 border-[#2B1736] lg:hidden ${keyboardOpen ? "hidden" : ""}`} style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="h-[72px] flex">
         {tabs.map(({ path, icon: Icon, label }) => {
           const isActive = path === "/more"
