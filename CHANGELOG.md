@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-16 — Club: photos on posts
+
+Members can add one photo to their own feed post: in the "Workout done!"
+sheet before sharing, or later from the post's "..." menu (Add a photo,
+Change photo, Remove photo). **Why:** Klarita asked for pictures in the feed.
+- Storage: private bucket `club-photos`, files under `<user id>/`. Only
+  signed-in members can see photos; the app shows them through signed links
+  that last an hour. Members can only add or delete files in their own folder.
+- The phone shrinks each photo to 1600px JPEG before upload. **Why:** faster
+  uploads and feed, and redrawing drops the photo's location data.
+- Deleting a post (or "Delete my past posts") deletes its photo too. Hidden
+  posts never show their photo, since the feed never returns hidden posts.
+- Database (`20261216130000_club_photos.sql`, run in the Supabase SQL editor):
+  `feed_posts.photo_path`, the bucket and its policies,
+  `club_set_post_photo()` (members can't update posts directly), and
+  `club_feed` now returns `photo_path`.
 ## 2026-12-16 — Bottom tab bar stuck mid-screen on iPhone
 
 On iPhone (seen in the home-screen app) the bottom tab bar sometimes floated

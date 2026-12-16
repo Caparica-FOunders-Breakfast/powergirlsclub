@@ -348,7 +348,7 @@ const CurrentWeek = () => {
     if (isCurrentWeek) void checkStreak();
   };
 
-  const shareWorkout = (note: string, showWeights: boolean) => {
+  const shareWorkout = (note: string, showWeights: boolean, photo: Blob | null) => {
     if (!doneSheet) return;
     createPost.mutate(
       {
@@ -363,6 +363,7 @@ const CurrentWeek = () => {
         note,
         payload: doneSheet.payload as unknown as Record<string, unknown>,
         workoutId: doneSheet.sessionId,
+        photo,
       },
       {
         onSuccess: () => {

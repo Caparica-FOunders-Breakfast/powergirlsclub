@@ -44,6 +44,10 @@ export interface FeedPost {
   cheer_count: number;
   cheered: boolean;
   is_mine: boolean;
+  /** Storage path in the "club-photos" bucket, if the author added a photo. */
+  photo_path?: string | null;
+  /** Signed link for photo_path (added by useClubFeed), or a local preview. */
+  photo_url?: string | null;
 }
 
 export const NOTE_MAX = 140;
