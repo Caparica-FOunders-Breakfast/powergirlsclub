@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-16 — Bottom tab bar stuck mid-screen on iPhone
+
+On iPhone (seen in the home-screen app) the bottom tab bar sometimes floated
+in the middle of the screen instead of sitting at the bottom. **Why:** after
+typing a weight, iOS keeps laying out fixed elements as if the keyboard were
+still open. Fix (`useKeyboardOpen`): the tab bar hides while a text field has
+focus, and when the keyboard closes the page scrolls 1px and back, which makes
+iOS put fixed elements back in place.
 ## 2026-12-16 — Jump squats: 3 × 10
 
 Jump squats are 3 sets of 10 (were 3 × 5, like every power exercise). The
