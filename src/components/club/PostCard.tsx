@@ -32,11 +32,14 @@ function Badge({ icon, title, text, bg, iconBg }: { icon: string; title: string;
  * "Preview of your post" on the Workout done sheet: the same card without the
  * cheer row.
  */
-export function PostCard({ post, preview = false, onCheer, onDelete }: {
+export function PostCard({ post, preview = false, onCheer, onDelete, onPhoto, photoBusy = false }: {
   post: FeedPost;
   preview?: boolean;
   onCheer?: () => void;
   onDelete?: () => void;
+  /** Your own post: a file adds or changes the photo, null removes it. */
+  onPhoto?: (file: File | null) => void;
+  photoBusy?: boolean;
 }) {
   const p = post.payload ?? ({} as FeedPost["payload"]);
   const lifts = post.kind === "workout" && Array.isArray(p.lifts) ? p.lifts : [];
@@ -64,8 +67,18 @@ export function PostCard({ post, preview = false, onCheer, onDelete }: {
           <p style={{ margin: 0, fontWeight: 800, lineHeight: 1.3 }}>{post.author_name} <span style={{ fontWeight: 600, color: C.body }}>{postAction(post)}</span></p>
           <p style={{ margin: 0, fontSize: 13, color: C.sub }}>{postMeta(post)}</p>
         </div>
-        {post.is_mine && !preview && onDelete && <PostMenu onDelete={onDelete} />}
+        {post.is_mine && !preview && onDelete && <PostMenu onDelete={onDelete} onPhoto={onPhoto} hasPhoto={!!post.photo_path} />}
       </div>
+
+      {post.photo_url && (
+        <img
+          src={post.photo_url}
+          alt={`Photo from ${post.author_name}'s workout`}
+          loading="lazy"
+          style={{ display: "block", margin: "12px 16px 0", width: "calc(100% - 32px)", maxHeight: 460, objectFit: "cover", borderRadius: 14, border: `2px solid ${C.ink}`, boxSizing: "border-box", background: C.foot }}
+        />
+      )}
+      {photoBusy && <p role="status" style={{ margin: "10px 16px 0", fontSize: 14, fontWeight: 700, color: C.body }}>Saving photo...</p>}
 
       {badge && <Badge {...badge} />}
 
@@ -116,11 +129,13 @@ export function PostCard({ post, preview = false, onCheer, onDelete }: {
   );
 }
 
-/** "..." menu on your own post: Delete, with a confirm step. */
-function PostMenu({ onDelete }: { onDelete: () => void }) {
+/** "..." menu on your own post: add, change or remove a photo; Delete, with a confirm step. */
+function PostMenu({ onDelete, onPhoto, hasPhoto }: { onDelete: () => void; onPhoto?: (file: File | null) => void; hasPhoto: boolean }) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const item = { width: "100%", minHeight: 40, padding: "0 10px", textAlign: "left", border: 0, borderRadius: 10, background: "transparent", color: C.ink, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } as const;
 
   useEffect(() => {
     if (!open) return;
@@ -148,9 +163,31 @@ function PostMenu({ onDelete }: { onDelete: () => void }) {
               </div>
             </>
           ) : (
-            <button type="button" role="menuitem" onClick={() => setConfirm(true)} style={{ width: "100%", minHeight: 40, padding: "0 10px", textAlign: "left", border: 0, borderRadius: 10, background: "transparent", color: "#A3165E", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Delete post</button>
+            <>
+              {onPhoto && (
+                <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} style={item}>{hasPhoto ? "Change photo" : "Add a photo"}</button>
+              )}
+              {onPhoto && hasPhoto && (
+                <button type="button" role="menuitem" onClick={() => { setOpen(false); onPhoto(null); }} style={item}>Remove photo</button>
+              )}
+              <button type="button" role="menuitem" onClick={() => setConfirm(true)} style={{ ...item, color: "#A3165E" }}>Delete post</button>
+            </>
           )}
         </div>
+      )}
+      {onPhoto && (
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            setOpen(false);
+            if (file) onPhoto(file);
+          }}
+        />
       )}
     </div>
   );

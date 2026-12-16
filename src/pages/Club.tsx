@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { format, startOfWeek } from "date-fns";
 import { useMyTeam } from "@/hooks/useTeams";
-import { useClubFeed, useClubStats, useDeletePost, useFeedSettings, useTeamWeek, useToggleCheer } from "@/hooks/useClub";
+import { useClubFeed, useClubStats, useDeletePost, useFeedSettings, useSetPostPhoto, useTeamWeek, useToggleCheer } from "@/hooks/useClub";
+import { shrinkPhoto } from "@/lib/clubPhoto";
+import type { FeedPost } from "@/lib/club";
 import { PostCard } from "@/components/club/PostCard";
 import ChallengesTab from "@/components/club/ChallengesTab";
 import { daysLeftLabel, ordinal, useTeamChallengeWeek } from "@/components/club/teamWeek";
@@ -111,6 +113,16 @@ function FeedTab({ weekStart }: { weekStart: string }) {
   const feed = useClubFeed(bestsOnly);
   const cheer = useToggleCheer();
   const del = useDeletePost();
+  const setPhoto = useSetPostPhoto();
+  const changePhoto = async (post: FeedPost, file: File | null) => {
+    try {
+      const photo = file ? await shrinkPhoto(file) : null;
+      await setPhoto.mutateAsync({ postId: post.id, oldPath: post.photo_path, photo });
+      if (file) toast({ title: "Photo added" });
+    } catch {
+      toast({ title: file ? "Couldn't add the photo" : "Couldn't remove the photo", description: "Check your connection and try again.", variant: "destructive" });
+    }
+  };
   const { toast } = useToast();
   const sentinel = useRef<HTMLDivElement>(null);
   const posts = feed.data?.pages.flat() ?? [];
@@ -171,7 +183,9 @@ function FeedTab({ weekStart }: { weekStart: string }) {
               key={p.id}
               post={p}
               onCheer={() => cheer.mutate({ postId: p.id, cheer: !p.cheered })}
-              onDelete={() => del.mutate(p.id, { onError: () => toast({ title: "Couldn't delete the post", variant: "destructive" }) })}
+              photoBusy={setPhoto.isPending && setPhoto.variables?.postId === p.id}
+              onPhoto={(file) => void changePhoto(p, file)}
+              onDelete={() => del.mutate({ id: p.id, photoPath: p.photo_path }, { onError: () => toast({ title: "Couldn't delete the post", variant: "destructive" }) })}
             />
           ))}
           <div ref={sentinel} />

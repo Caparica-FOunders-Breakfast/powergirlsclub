@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PostCard } from "@/components/club/PostCard";
 import { NOTE_MAX, type FeedPost, type Readiness, type WorkoutPayload } from "@/lib/club";
+import { shrinkPhoto } from "@/lib/clubPhoto";
 
 const C = { ink: "#2B1736", body: "#5E4E66", magenta: "#E8308C", border: "#E4DAE7", yellow: "#FFE14D" };
 const bangers = { fontFamily: "Bangers, cursive", fontWeight: 400 } as const;
@@ -36,12 +37,30 @@ export function WorkoutDoneSheet({ heading, dayName, minutes, payload, weekNumbe
   authorColor: string;
   defaultShowWeights: boolean;
   busy: boolean;
-  onShare: (note: string, showWeights: boolean) => void;
+  onShare: (note: string, showWeights: boolean, photo: Blob | null) => void;
   onSkip: () => void;
 }) {
   const [note, setNote] = useState("");
   const [showWeights, setShowWeights] = useState(defaultShowWeights);
   const shareRef = useRef<HTMLButtonElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photoState, setPhotoState] = useState<"idle" | "working" | "error">("idle");
+
+  // Free the local preview when the photo changes or the sheet closes.
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoState("working");
+    try {
+      const blob = await shrinkPhoto(file);
+      setPhoto({ blob, url: URL.createObjectURL(blob) });
+      setPhotoState("idle");
+    } catch {
+      setPhotoState("error");
+    }
+  };
   const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches;
 
   useEffect(() => {
@@ -76,6 +95,7 @@ export function WorkoutDoneSheet({ heading, dayName, minutes, payload, weekNumbe
     cheer_count: 0,
     cheered: false,
     is_mine: true,
+    photo_url: photo?.url ?? null,
   };
 
   return createPortal(
@@ -108,11 +128,24 @@ export function WorkoutDoneSheet({ heading, dayName, minutes, payload, weekNumbe
         />
         <p id="wd-note-count" style={{ margin: "4px 0 0", fontSize: 12, fontWeight: 700, color: C.body, textAlign: "right" }}>{note.length} / {NOTE_MAX} · links are removed</p>
 
+        <p style={{ margin: "10px 0 0", fontWeight: 800, fontSize: 15 }}>Add a photo (optional)</p>
+        <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={photoState === "working"} style={{ minHeight: 44, padding: "0 16px", border: `2px solid ${C.ink}`, borderRadius: 12, background: "#FFFFFF", color: C.ink, fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: "inline-block" }}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+            {photoState === "working" ? "Adding photo..." : photo ? "Change photo" : "Add a photo"}
+          </button>
+          {photo && (
+            <button type="button" onClick={() => setPhoto(null)} style={{ minHeight: 44, padding: "0 12px", border: 0, background: "transparent", color: C.body, fontWeight: 800, fontSize: 15, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>Remove photo</button>
+          )}
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void pickPhoto(f); }} />
+        </div>
+        {photoState === "error" && <p role="alert" style={{ margin: "4px 0 0", fontSize: 14, fontWeight: 700, color: "#A3165E" }}>That photo couldn't be read. Try another one.</p>}
+
         <div style={{ marginTop: 4 }}>
           <Switch on={showWeights} label="Show my weights" onToggle={() => setShowWeights((v) => !v)} />
         </div>
 
-        <button ref={shareRef} type="button" disabled={busy} onClick={() => onShare(note, showWeights)} style={{ marginTop: 12, width: "100%", minHeight: 56, border: `2px solid ${C.ink}`, borderRadius: 14, background: C.yellow, color: C.ink, boxShadow: `4px 4px 0 ${C.ink}`, fontWeight: 800, fontSize: 18, cursor: busy ? "wait" : "pointer", fontFamily: "inherit" }}>
+        <button ref={shareRef} type="button" disabled={busy || photoState === "working"} onClick={() => onShare(note, showWeights, photo?.blob ?? null)} style={{ marginTop: 12, width: "100%", minHeight: 56, border: `2px solid ${C.ink}`, borderRadius: 14, background: C.yellow, color: C.ink, boxShadow: `4px 4px 0 ${C.ink}`, fontWeight: 800, fontSize: 18, cursor: busy ? "wait" : "pointer", fontFamily: "inherit" }}>
           {busy ? "Sharing..." : "Share with the club"}
         </button>
         <button type="button" onClick={onSkip} style={{ marginTop: 10, width: "100%", minHeight: 44, border: 0, background: "transparent", color: C.body, fontWeight: 800, fontSize: 15, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>

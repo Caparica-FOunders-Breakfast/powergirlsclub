@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { cleanNote, type FeedPost, type PostKind, type Readiness } from "@/lib/club";
+import { photoLinks, removePhotos, uploadPhoto } from "@/lib/clubPhoto";
 
 // The club tables and functions are new; the generated types don't know them yet.
 const db = supabase as any;
@@ -40,7 +41,9 @@ export const useClubFeed = (bestsOnly: boolean) => {
     queryFn: async ({ pageParam }): Promise<FeedPost[]> => {
       const { data, error } = await db.rpc("club_feed", { _before: pageParam, _limit: PAGE, _bests_only: bestsOnly });
       if (error) throw error;
-      return (data ?? []) as FeedPost[];
+      const posts = (data ?? []) as FeedPost[];
+      const links = await photoLinks(posts.map((p) => p.photo_path).filter((p): p is string => !!p));
+      return posts.map((p) => (p.photo_path ? { ...p, photo_url: links[p.photo_path] ?? null } : p));
     },
     getNextPageParam: (last) => (last.length < PAGE ? undefined : last[last.length - 1].created_at),
     enabled: !!user,
@@ -83,11 +86,12 @@ export const useToggleCheer = () => {
 export const useDeletePost = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (postId: string) => {
-      const { error } = await db.from("feed_posts").delete().eq("id", postId);
+    mutationFn: async ({ id, photoPath }: { id: string; photoPath?: string | null }) => {
+      const { error } = await db.from("feed_posts").delete().eq("id", id);
       if (error) throw error;
+      await removePhotos([photoPath]).catch(() => undefined);
     },
-    onMutate: (postId) => patchPosts(qc, (p) => (p.id === postId ? null : p)),
+    onMutate: ({ id }) => patchPosts(qc, (p) => (p.id === id ? null : p)),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["club-feed"] });
       qc.invalidateQueries({ queryKey: ["club-stats"] });
@@ -101,8 +105,10 @@ export const useDeleteMyPosts = () => {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async () => {
+      const { data: rows } = await db.from("feed_posts").select("photo_path").eq("user_id", user!.id).not("photo_path", "is", null);
       const { error } = await db.from("feed_posts").delete().eq("user_id", user!.id);
       if (error) throw error;
+      await removePhotos(((rows ?? []) as { photo_path: string | null }[]).map((r) => r.photo_path)).catch(() => undefined);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["club-feed"] });
@@ -164,6 +170,8 @@ export interface NewPost {
   note?: string | null;
   payload: Record<string, unknown>;
   workoutId?: string | null;
+  /** Shrunk photo to upload with the post (see shrinkPhoto). */
+  photo?: Blob | null;
 }
 
 /** Create a post. Posting the same workout / streak / sign-up twice is a no-op. */
@@ -172,6 +180,7 @@ export const useCreatePost = () => {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (p: NewPost) => {
+      const photoPath = p.photo ? await uploadPhoto(user!.id, p.photo) : null;
       const { error } = await db.from("feed_posts").upsert(
         {
           user_id: user!.id,
@@ -186,10 +195,14 @@ export const useCreatePost = () => {
           note: p.note ? cleanNote(p.note) : null,
           payload: p.payload,
           workout_id: p.workoutId ?? null,
+          photo_path: photoPath,
         },
         { onConflict: "user_id,dedupe_key", ignoreDuplicates: true },
       );
-      if (error) throw error;
+      if (error) {
+        await removePhotos([photoPath]).catch(() => undefined);
+        throw error;
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["club-feed"] });
@@ -293,5 +306,23 @@ export const useSetPostHidden = () => {
       qc.invalidateQueries({ queryKey: ["club-feed"] });
       qc.invalidateQueries({ queryKey: ["club-stats"] });
     },
+  });
+};
+
+/** Add, change or remove the photo on your own post. `photo: null` removes it. */
+export const useSetPostPhoto = () => {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async ({ postId, oldPath, photo }: { postId: string; oldPath?: string | null; photo: Blob | null }) => {
+      const newPath = photo ? await uploadPhoto(user!.id, photo) : null;
+      const { error } = await db.rpc("club_set_post_photo", { _post_id: postId, _photo_path: newPath });
+      if (error) {
+        await removePhotos([newPath]).catch(() => undefined);
+        throw error;
+      }
+      await removePhotos([oldPath]).catch(() => undefined);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["club-feed"] }),
   });
 };
